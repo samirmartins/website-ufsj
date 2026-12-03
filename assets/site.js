@@ -67,7 +67,7 @@
       view.querySelectorAll('canvas').forEach(c => observer.observe(c));
     }
     if (current === 'about' && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      const timeline = view.querySelector('.timeline');
+      const timeline = view.querySelector('.tl-alt');
       timeline.classList.add('animated');
       timelineObserver = new IntersectionObserver(entries => entries.forEach(entry => {
         if (entry.isIntersecting) {

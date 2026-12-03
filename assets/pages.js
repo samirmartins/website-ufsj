@@ -163,6 +163,18 @@
         '</p></div>' + action(urls.github, 'GitHub', 'github', true) + '</aside></div>';
   }
 
+  // Newest first. Events of the same year share one row, with the year as a large sticky label.
+  function timelineAlt(events) {
+    const years = [];
+    [...events].reverse().forEach(([year, title, desc]) => {
+      const last = years[years.length - 1];
+      if (last && last.year === year) last.items.push([title, desc]);
+      else years.push({ year, items: [[title, desc]] });
+    });
+    return '<ol class="tl-alt">' + years.map(({ year, items }) => '<li class="tl-year"><h2 class="tl-label">' + year + '</h2><div class="tl-cards">' +
+      items.map(([title, desc]) => '<article class="tl-card"><h3>' + title + '</h3><p>' + desc + '</p></article>').join('') + '</div></li>').join('') + '</ol>';
+  }
+
   function about() {
     const events = [
       ['2007',t('Three undergraduate research projects','Três projetos de iniciação científica'),
@@ -204,9 +216,7 @@
     return pageHead(t('About','Trajetória'),t('Academic timeline','Trajetória acadêmica'),
       t('I’m Samir Angelo Milani Martins, a professor in Electrical Engineering at UFSJ, in São João del-Rei, Brazil.',
       'Sou Samir Angelo Milani Martins, professor do Departamento de Engenharia Elétrica da UFSJ, em São João del-Rei, MG.')) +
-      '<div class="wrap section about-layout"><ol class="timeline">' + events.map(([year,title,desc])=>'<li><span class="year">' + year +
-        '</span><div><h2>' + title + '</h2><p>' + desc + '</p></div></li>').join('') +
-      '</ol><aside class="about-aside"><div class="topic-icon">' + icon('cap',24) + '</div><h2>' + t('Academic record','Currículo acadêmico') +
+      '<div class="wrap section about-layout">' + timelineAlt(events) + '<aside class="about-aside"><div class="topic-icon">' + icon('cap',24) + '</div><h2>' + t('Academic record','Currículo acadêmico') +
         '</h2><p>' + t('Publications, supervision and the student distinctions listed in my CV.',
         'Publicações, orientações e homenagens das turmas registradas no meu currículo.') + '</p>' + profileLinks([[urls.lattes, 'Lattes', 'file'], [urls.scholar, 'Google Scholar', 'cap'], [urls.orcid, 'ORCID', 'orcid']]) + '</aside></div>';
   }
