@@ -36,7 +36,8 @@
       link(urls.mail, icon('mail', 18) + 'martins@ufsj.edu.br', 'footer-mail') + '</div>' +
       '<nav class="profile-nav" aria-labelledby="profile-title"><h2 id="profile-title">' +
       t('Academic and professional profiles', 'Perfis acadêmicos e profissionais') + '</h2>' +
-      profileLinks([[urls.github, 'GitHub', 'github'], [urls.linkedin, 'LinkedIn', 'linkedin'], [urls.ufsj, t('UFSJ profile','Perfil na UFSJ'), 'cap']]) +
+      profileLinks([[urls.github, 'GitHub', 'github'], [urls.linkedin, 'LinkedIn', 'linkedin'], [urls.ufsj, t('UFSJ profile','Perfil na UFSJ'), 'cap'],
+        [urls.scholar, 'Google Scholar', 'cap'], [urls.lattes, 'Lattes', 'file'], [urls.orcid, 'ORCID', 'orcid']]) +
       '</nav></div>';
   }
 

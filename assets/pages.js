@@ -213,21 +213,17 @@
         t('Advisor of the works “Application of Artificial Intelligence and computer vision to music-score recognition” (Destaque) and “Data-driven control with Pydaq” (Honorable Mention).',
         'Orientador dos trabalhos “Aplicação de Inteligência Artificial e visão computacional no reconhecimento de partituras musicais” (Destaque) e “Controle orientado a dados com o Pydaq” (Menção Honrosa).')]
     ];
-    return pageHead(t('About','Trajetória'),t('Academic timeline','Trajetória acadêmica'),
+    return pageHead(t('About','Trajetória'),t('Timeline','Trajetória'),
       t('I’m Samir Angelo Milani Martins, a professor in Electrical Engineering at UFSJ, in São João del-Rei, Brazil.',
       'Sou Samir Angelo Milani Martins, professor do Departamento de Engenharia Elétrica da UFSJ, em São João del-Rei, MG.')) +
-      '<div class="wrap section about-layout">' + timelineAlt(events) + '<aside class="about-aside"><div class="topic-icon">' + icon('cap',24) + '</div><h2>' + t('Academic record','Currículo acadêmico') +
-        '</h2><p>' + t('Publications, supervision and the student distinctions listed in my CV.',
-        'Publicações, orientações e homenagens das turmas registradas no meu currículo.') + '</p>' + profileLinks([[urls.lattes, 'Lattes', 'file'], [urls.scholar, 'Google Scholar', 'cap'], [urls.orcid, 'ORCID', 'orcid']]) + '</aside></div>';
+      '<div class="wrap section">' + timelineAlt(events) + '</div>';
   }
 
   function contact() {
     return pageHead(t('Contact','Contato'),t('Get in touch','Entre em contato'),
       t('For research collaborations, supervision or questions about teaching and software, ' + link(urls.mail, 'email') + ' is the easiest way to reach me.',
       'Para falar sobre colaboração em pesquisa, orientação, disciplinas ou software, o caminho mais direto é o ' + link(urls.mail, 'e-mail') + '.')) +
-      '<div class="wrap section"><nav class="contact-profiles" aria-label="' + t('Profiles','Perfis') + '">' +
-      profileLinks([[urls.linkedin, 'LinkedIn', 'linkedin'], [urls.github, 'GitHub', 'github'], [urls.lattes, 'Lattes', 'file']]) +
-      '</nav><div class="contact-grid"><article class="contact-card"><div class="topic-icon">' + icon('mail',24) + '</div><h2>' +
+      '<div class="wrap section"><div class="contact-grid"><article class="contact-card"><div class="topic-icon">' + icon('mail',24) + '</div><h2>' +
       t('Professional email','E-mail profissional') + '</h2>' + link(urls.mail,'martins@ufsj.edu.br','contact-mail') +
       '</article><article class="contact-card"><div class="topic-icon">' + icon('pin',24) + '</div><h2>' + t('Office at UFSJ','Sala na UFSJ') +
       '</h2><address>' + t('Department of Electrical Engineering','Departamento de Engenharia Elétrica') + '<br>' + t('Room','Sala') +
