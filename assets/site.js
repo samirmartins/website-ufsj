@@ -86,6 +86,11 @@
   });
   document.addEventListener('click', e => {
     if (!e.target.closest('.site-header')) menu(false);
+    // Inside an iframe, sites that refuse framing would leave a blank frame, so external links open in a new tab.
+    const external = window.self !== window.top && e.target.closest('a[href]');
+    if (external && /^https?:$/.test(external.protocol) && external.origin !== location.origin && !external.target) {
+      external.target = '_blank'; external.rel = 'noopener';
+    }
     const language = e.target.closest('[data-lang]');
     if (language) { ui.setLang(language.dataset.lang); menu(false); render(); return; }
     const anchor = e.target.closest('a[href^="#"]');
