@@ -152,7 +152,8 @@
       t('Click the chart or use the arrow keys to query the model.', 'Clique no gráfico ou use as setas do teclado para consultar o modelo.');
     return head(isId) + '<div class="wrap section lab-section">' + modeRow + '<div class="lab-layout">' + controls(isId) +
       '<div class="plot-panel"><div class="plot-heading"><h2>' + plotTitle + '</h2>' + toolbar + '</div>' + chartLegend +
-      '<canvas class="main-plot' + (regPath ? ' tall' : '') + '" id="experiment-plot" ' + plotAttr + '></canvas>' + (!isId ? '<p class="probe-hint" id="probe-hint">' +
+      (reg ? '<div class="plot-split">' : '') + '<canvas class="main-plot' + (reg ? ' tall' : '') + '" id="experiment-plot" ' + plotAttr + '></canvas>' +
+      (reg ? '<aside class="coef-panel" id="coef-panel" aria-label="' + t('Coefficients of the selected model', 'Coeficientes do modelo selecionado') + '"></aside></div>' : '') + (!isId ? '<p class="probe-hint" id="probe-hint">' +
         hint + ' <output id="probe-value" aria-live="polite"></output></p>' : '') +
       '<div class="metrics" id="metrics" aria-live="polite"></div></div></div><div class="lab-explanation' +
       (reg ? ' reg-report' : '') + '" id="lab-explanation"></div></div>';
@@ -222,6 +223,25 @@
       'Notebooks da disciplina no GitHub'),'button primary') + '</section><section class="table-panel">' + detail + '</section>';
   }
 
+  // Coefficient bars sit beside the chart, so they stay in view while the penalty slider moves.
+  function coefPanel(result, selected, lambda) {
+    const names = models.featureNames, ols = result.fits.ols, fit = result.fits[selected];
+    const showOls = selected !== 'ols';
+    const peak = Math.max(1e-9, ...fit.weights.map(Math.abs), ...ols.weights.map(Math.abs));
+    const shown = v => Math.abs(v) <= 1e-8 ? '0' : fmt(v, 2);
+    const modelName = regMethods().find(([key]) => key === selected)[1];
+    const rows = names.map((name, j) => {
+      const w = fit.weights[j], g = groupOf[j];
+      const bar = '<span class="bar g' + g + '" style="width:' + (Math.abs(w) / peak * 50).toFixed(2) + '%;' + (w < 0 ? 'right' : 'left') + ':50%"></span>';
+      const tick = showOls ? '<span class="ols-tick" style="left:' + (50 + ols.weights[j] / peak * 50).toFixed(2) + '%"></span>' : '';
+      return '<tr><th scope="row"><i class="dot g' + g + '" aria-hidden="true"></i>' + name + '</th><td class="bar-cell"><div class="bar-track">' +
+        bar + tick + '</div></td><td>' + shown(w) + '</td></tr>';
+    }).join('');
+    return '<h3>' + t('Coefficients', 'Coeficientes') + '</h3><p class="coef-caption">' + modelName + (selected === 'ols' ? '' : ' · λ = ' + fmt(lambda)) + '</p>' +
+      '<table class="coef-table"><tbody>' + rows + '</tbody></table><p class="coef-key">' +
+      (showOls ? '<i class="ols-key" aria-hidden="true"></i>' + t('Mark = OLS coefficient', 'Marca = coeficiente do MQO') : '') + '</p>';
+  }
+
   function regularizeReport(result, path, selected, scenario) {
     const methods = regMethods();
     const names = models.featureNames, ols = result.fits.ols, fit = result.fits[selected];
@@ -231,17 +251,6 @@
       const f = result.fits[key];
       return '<tr' + highlight(key) + '><th scope="row">' + headName(key, name) + '</th><td>' +
         fmt(f.rrse, 3) + '</td><td>' + fmt(f.r2, 3) + '</td><td>' + f.active + ' / ' + names.length + '</td></tr>';
-    }).join('');
-    const showOls = selected !== 'ols';
-    const peak = Math.max(1e-9, ...fit.weights.map(Math.abs), ...ols.weights.map(Math.abs));
-    const pct = v => (Math.abs(v) / peak * 50).toFixed(2);
-    const shown = v => Math.abs(v) <= 1e-8 ? '0' : fmt(v, 3);
-    const rows = names.map((name, j) => {
-      const w = fit.weights[j], g = groupOf[j];
-      const bar = '<span class="bar g' + g + '" style="width:' + pct(w) + '%;' + (w < 0 ? 'right' : 'left') + ':50%"></span>';
-      const tick = showOls ? '<span class="ols-tick" style="left:' + (50 + ols.weights[j] / peak * 50).toFixed(2) + '%"></span>' : '';
-      return '<tr><th scope="row"><i class="dot g' + g + '" aria-hidden="true"></i>' + name + '</th><td class="bar-cell"><div class="bar-track">' +
-        bar + tick + '</div></td><td>' + shown(w) + '</td>' + (showOls ? '<td class="ols-value">' + shown(ols.weights[j]) + '</td>' : '') + '</tr>';
     }).join('');
     const noiseKept = fit.weights.filter((v, j) => groupOf[j] === 3 && Math.abs(v) > 1e-8).length;
     const modelName = headName(selected, regMethods().find(([key]) => key === selected)[1]);
@@ -264,15 +273,10 @@
       t('All four models use the same ' + result.nTrain + ' training and ' + result.observed.length + ' test observations. The target y depends on three hidden factors. x₁ and x₂ are noisy copies of factor A, x₃ and x₄ of factor B, x₅ follows factor C, and x₆–x₈ are pure noise.',
         'Os quatro modelos usam as mesmas ' + result.nTrain + ' observações de treino e ' + result.observed.length + ' de teste. A saída y depende de três fatores ocultos. x₁ e x₂ são cópias ruidosas do fator A, x₃ e x₄ do fator B, x₅ acompanha o fator C, e x₆–x₈ são puro ruído.') +
       '</p><table><thead><tr><th>' + t('Model', 'Modelo') + '</th><th>RRSE</th><th>R²</th><th>' +
-      t('Active', 'Ativas') + '</th></tr></thead><tbody>' + performance + '</tbody></table><p>' + lessons[scenario] + '</p>' + lowest +
+      t('Active', 'Ativas') + '</th></tr></thead><tbody>' + performance +  '</tbody></table></section><section class="table-panel"><h2>' + t('What to notice', 'O que observar') + '</h2><p>' + lessons[scenario] + '</p>' + lowest + '<p>' +
+      t('No-effect variables kept by ' + modelName + ': ', 'Variáveis sem efeito mantidas pelo ' + modelName + ': ') + '<strong>' + noiseKept + ' / 3</strong>.</p>' +
       '<p class="table-note">' + t('Choosing λ on the test set is optimistic. In practice, choose it by cross-validation on the training data.',
-        'Escolher λ no conjunto de teste é otimista. Na prática, escolha λ por validação cruzada nos dados de treino.') +
-      '</p></section><section class="table-panel"><h2>' + t('Coefficients', 'Coeficientes') + '</h2><p>' +
-      t('Bars show the ' + modelName + ' coefficients' + (showOls ? ' and ticks mark OLS' : '') + '. Colors follow the chart legend. No-effect variables kept: ',
-        'As barras mostram os coeficientes do ' + modelName + (showOls ? ' e as marcas indicam o MQO' : '') + '. As cores seguem a legenda do gráfico. Variáveis sem efeito mantidas: ') +
-      '<strong>' + noiseKept + ' / 3</strong>.</p><table class="coef-table"><thead><tr><th scope="col">' + t('Variable', 'Variável') + '</th><th scope="col">' +
-      t('Coefficient', 'Coeficiente') + '</th><th scope="col">' + headName(selected, modelName) + '</th>' + (showOls ? '<th scope="col">' + t('OLS', 'MQO') + '</th>' : '') +
-      '</tr></thead><tbody>' + rows + '</tbody></table><p class="table-note">' +
+        'Escolher λ no conjunto de teste é otimista. Na prática, escolha λ por validação cruzada nos dados de treino.') + '</p><p class="table-note">' +
       t('Each coefficient is in units of y per training standard deviation of that variable. Centering and scaling use only training data. The intercept is the mean training y.',
         'Cada coeficiente está em unidades de y por desvio padrão da variável no treino. A centralização e a escala usam apenas as amostras de treino. O intercepto é a média de y no treino.') +
       '</p></section>';
@@ -307,6 +311,7 @@
       document.getElementById('metrics').innerHTML = metric(t('Test RRSE', 'RRSE no teste'), fmt(fit.rrse, 3)) +
         metric(t('Test R²', 'R² no teste'), fmt(fit.r2, 3)) +
         metric(t('Active variables', 'Variáveis ativas'), fit.active + ' / ' + models.featureNames.length);
+      document.getElementById('coef-panel').innerHTML = coefPanel(result, state.method, state.lambda);
       document.getElementById('lab-explanation').innerHTML = regularizeReport(result, path, state.method, scenarioOf(state));
       draw();
     }

@@ -257,7 +257,16 @@ address { font-style: normal; color: var(--text); }
 .legend .marker { width: 0; height: 13px; border-left: 2px solid var(--prediction); }
 .controls input[type=range]:disabled { opacity: .4; cursor: not-allowed; }
 .coef-table .dot { display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 2px; background: var(--c); }
-.coef-table .bar-cell { width: 44%; padding-inline: 10px; }
+.plot-split { display: flex; align-items: stretch; gap: 14px; margin: 9px 0; }
+.plot-split .main-plot { flex: 1 1 0; min-width: 0; margin: 0; }
+.coef-panel { flex: 0 0 250px; background: var(--well); border-radius: 4px; padding: 14px 14px 12px; display: flex; flex-direction: column; }
+.coef-panel h3 { font-size: .95rem; color: var(--ink); line-height: 1.3; }
+.coef-caption { margin: 2px 0 8px; color: var(--muted); font: .8rem var(--mono); }
+.coef-panel table { font-size: .84rem; }
+.coef-panel th, .coef-panel td { padding: 5px 3px; }
+.coef-key { margin: auto 0 0; padding-top: 8px; color: var(--muted); font-size: .78rem; display: flex; align-items: center; gap: 7px; min-height: 1.4em; }
+.coef-key .ols-key { width: 2px; height: 12px; background: var(--prediction); }
+.coef-table .bar-cell { width: 46%; padding-inline: 8px; }
 .bar-track { position: relative; height: 16px; min-width: 96px; }
 .bar-track::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; border-left: 1px solid var(--control-border); }
 .bar-track .bar { position: absolute; top: 2px; bottom: 2px; border-radius: 2px; background: var(--c); }
@@ -285,6 +294,11 @@ td,code { font-family: var(--mono); }
 .profile-links .icon { color: var(--accent); }
 .profile-links a:hover { color: var(--accent-light); background: #493a28; border-color: var(--accent); }
 @media (min-width: 1550px) { .hero-grid { min-height: 560px; } }
+@media (max-width: 1180px) {
+  .plot-split { flex-direction: column; }
+  .plot-split .main-plot { flex: none; }
+  .coef-panel { flex: none; }
+}
 @media (max-width: 1050px) {
   .wrap { width: min(100% - 3.5rem,1240px); }
   .header-inner { gap: 1rem; } #primary-nav { gap: .9rem; }
