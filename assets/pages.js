@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const { t, icon, urls, link, socials, profileLinks, pageHead, sectionTitle } = globalThis.MartinsUI;
+  const { t, icon, urls, link, socials, pageHead, sectionTitle } = globalThis.MartinsUI;
   const action = (href, name, symbol, primary = false) => link(href, icon(symbol, 18) + name, 'button' + (primary ? ' primary' : ''));
   const textLinks = pairs => '<div class="text-links">' + pairs.map(([url, name]) => link(url, name)).join('') + '</div>';
 
@@ -101,7 +101,6 @@
       sectionTitle(t('Selected publications','Publicações selecionadas')) + '<div class="paper-list">' +
       papers.map(([year,title,authors,journal,url,label = 'DOI']) => '<article class="paper"><span class="year">' + year + '</span><div><h3>' + link(url,
         title) + '</h3><p>' + authors + '</p><p class="journal">' + journal + '</p></div>' + link(url,label,'doi') + '</article>').join('') + '</div>' +
-      profileLinks([[urls.lattes, t('Lattes CV','Currículo Lattes'), 'file'], [urls.scholar, 'Google Scholar', 'cap'], [urls.orcid, 'ORCID', 'orcid']]) +
       '</section><aside class="related"><h2>' + t('Human gait analysis','Análise da marcha humana') + '</h2><p>' +
         t('I co-invented a system that automates the measurement of human gait parameters. UFSJ holds the granted Brazilian patent.',
         'Sou coinventor de um sistema que automatiza a medição de parâmetros da marcha humana. A UFSJ é titular da patente brasileira concedida.') +

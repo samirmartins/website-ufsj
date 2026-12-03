@@ -266,7 +266,6 @@ td,code { font-family: var(--mono); }
 .profile-nav h2 { font-size: 1.07rem; letter-spacing: -.025em; margin-bottom: 12px; color: var(--ink); }
 .profile-links { gap: 8px; }
 .profile-nav .profile-links { display: grid; grid-template-columns: repeat(3,1fr); }
-.paper-list + .profile-links { margin-top: 18px; }
 .teaching-repos .text-links a { overflow-wrap: anywhere; }
 .profile-links a { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 8px 14px;
   border: 1px solid #8e724c; border-radius: 6px; background: #383024; color: var(--ink); font-weight: 600; text-decoration: none; }
