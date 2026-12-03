@@ -187,8 +187,8 @@
         (i === 0 ? '1' : i === 1 ? 'x' : 'x<sup>' + i + '</sup>') + '</th><td>' + fmt(v,3) + '</td></tr>').join('') + '</tbody></table>';
     }
     return '<section class="method"><h2>' + (cls ? t('How the classifier works','Como funciona o classificador') : t('How the curve is fitted',
-      'Como a curva é ajustada')) + '</h2><p>' + method + '</p><p>' + exercise + '</p>' + link(urls.ml,t('Course notebooks on GitHub',
-      'Notebooks da disciplina no GitHub'),'quiet-link') + '</section><section class="table-panel">' + detail + '</section>';
+      'Como a curva é ajustada')) + '</h2><p>' + method + '</p><p>' + exercise + '</p>' + link(urls.ml,icon('github', 18) + t('Course notebooks on GitHub',
+      'Notebooks da disciplina no GitHub'),'button primary') + '</section><section class="table-panel">' + detail + '</section>';
   }
 
   function sensorReport(result, selected) {
