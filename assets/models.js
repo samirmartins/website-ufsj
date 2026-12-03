@@ -172,19 +172,24 @@
     return { train, test, weights, predict, truth, ...scores(test.map(p => p.y), test.map(p => predict(p.x))) };
   }
 
-  const sensorNames = ['I₁', 'I₂', 'n₁', 'n₂', 'Tₐ', 'N₁', 'N₂', 'N₃'];
+  // Hypothetical data for the regularization example. Three hidden factors (A, B, C) drive y.
+  // x₁–x₂ and x₃–x₄ are noisy copies of A and B, x₅ follows C and x₆–x₈ have no effect on y.
+  const featureNames = ['x₁', 'x₂', 'x₃', 'x₄', 'x₅', 'x₆', 'x₇', 'x₈'];
+  const factors = [
+    { id: 'A', features: [0, 1], effect: 3 },
+    { id: 'B', features: [2, 3], effect: -2 },
+    { id: 'C', features: [4], effect: 1.5 },
+    { id: 'none', features: [5, 6, 7], effect: 0 }
+  ];
+  const regularizationLimits = { lambdaMin: 0.01, lambdaMax: 4, testSize: 72 };
 
-  function motorReadings(seed, noise) {
-    const rng = randomSource(seed);
-    return Array.from({ length: 120 }, () => {
-      const current = rng.normal(), speed = rng.normal(), ambient = rng.normal();
-      const x = [
-        5 + current, 5 + current + 0.25 * rng.normal(),
-        1500 + 200 * speed, 1500 + 200 * (speed + 0.25 * rng.normal()),
-        24 + 2 * ambient, rng.normal(), rng.normal(), rng.normal()
-      ];
-      const y = 56 + 4 * current - 2 * speed + 1.6 * ambient + noise * rng.normal();
-      return { x, y };
+  function drawRows(rng, count, corr, noise) {
+    const spread = Math.sqrt(1 / corr - 1);
+    return Array.from({ length: count }, () => {
+      const a = rng.normal(), b = rng.normal(), c = rng.normal();
+      const x = [a + spread * rng.normal(), a + spread * rng.normal(), b + spread * rng.normal(), b + spread * rng.normal(),
+        c, rng.normal(), rng.normal(), rng.normal()];
+      return { x, y: 3 * a - 2 * b + 1.5 * c + noise * rng.normal() };
     });
   }
 
@@ -205,45 +210,72 @@
     return w;
   }
 
-  function sensorRegression({ seed, noise, lambda, mix }) {
-    const samples = motorReadings(seed, noise);
-    const train = samples.slice(0, 48), test = samples.slice(48);
+  // The test set has its own random stream, so it stays the same when the training size changes.
+  function regularizationSetup({ seed, noise, size, corr }) {
+    const train = drawRows(randomSource(seed), size, corr, noise);
+    const test = drawRows(randomSource(Math.imul(seed, 2654435761) >>> 0), regularizationLimits.testSize, corr, noise);
     const n = train.length;
-    const means = sensorNames.map((_, j) => train.reduce((s, p) => s + p.x[j], 0) / n);
+    const means = featureNames.map((_, j) => train.reduce((s, p) => s + p.x[j], 0) / n);
     const scales = means.map((m, j) => Math.sqrt(train.reduce((s, p) => s + (p.x[j] - m) ** 2, 0) / n));
     const standardize = x => x.map((v, j) => (v - means[j]) / scales[j]);
     const x = train.map(p => standardize(p.x));
     const intercept = train.reduce((s, p) => s + p.y, 0) / n;
     const y = train.map(p => p.y - intercept);
-    const xTest = test.map(p => standardize(p.x));
-    const observed = test.map(p => p.y);
-
-    const ols = leastSquares(x, y);
-    let ridge = ols, lasso = ols, elastic = ols;
-    if (lambda > 0) {
-      // Augmented least squares solves the Ridge problem with the same loss scaling.
-      const diagonal = Math.sqrt(n * lambda);
-      const penalty = sensorNames.map((_, j) => sensorNames.map((_, k) => j === k ? diagonal : 0));
-      ridge = leastSquares(x.concat(penalty), y.concat(Array(penalty.length).fill(0)));
-      const columns = means.map((_, j) => x.map(row => row[j]));
-      const gram = columns.map(a => columns.map(b => dot(a, b) / n));
-      const cross = columns.map(col => dot(col, y) / n);
-      lasso = sparseWeights(gram, cross, lambda, 0);
-      if (mix === 0) elastic = ridge;
-      else if (mix === 1) elastic = lasso;
-      else elastic = sparseWeights(gram, cross, lambda * mix, lambda * (1 - mix));
-    }
-    function evaluate(weights) {
-      const predicted = xTest.map(row => intercept + dot(row, weights));
-      const active = weights.filter(v => Math.abs(v) > 1e-8).length;
-      return { weights, predicted, active, ...scores(observed, predicted) };
-    }
-    // Sorting is only for the display. Each prediction keeps its original test index.
-    const order = observed.map((_, i) => i).sort((a, b) => observed[a] - observed[b]);
-    return { observed, order, nTrain: n, fits: {
-      ols: evaluate(ols), ridge: evaluate(ridge), lasso: evaluate(lasso), elastic: evaluate(elastic)
-    } };
+    const columns = featureNames.map((_, j) => x.map(row => row[j]));
+    const setup = {
+      n, x, y, intercept, xTest: test.map(p => standardize(p.x)), observed: test.map(p => p.y),
+      gram: columns.map(a => columns.map(b => dot(a, b) / n)), cross: columns.map(col => dot(col, y) / n)
+    };
+    setup.ols = leastSquares(x, y);
+    return setup;
   }
 
-  globalThis.MartinsModels = { identify, classification, regression, sensorRegression, sensorNames, randomSource, termNames };
+  function regularizationWeights(setup, method, lambda, mix) {
+    if (method === 'ols' || lambda <= 0) return setup.ols;
+    const { n, x, y, gram, cross } = setup;
+    const ridge = () => {
+      // Augmented least squares solves the Ridge problem with the same loss scaling.
+      const diagonal = Math.sqrt(n * lambda);
+      const penalty = featureNames.map((_, j) => featureNames.map((_, k) => j === k ? diagonal : 0));
+      return leastSquares(x.concat(penalty), y.concat(Array(penalty.length).fill(0)));
+    };
+    if (method === 'ridge' || (method === 'elastic' && mix === 0)) return ridge();
+    if (method === 'lasso' || (method === 'elastic' && mix === 1)) return sparseWeights(gram, cross, lambda, 0);
+    return sparseWeights(gram, cross, lambda * mix, lambda * (1 - mix));
+  }
+
+  function regularizationScore(setup, weights) {
+    const predicted = setup.xTest.map(row => setup.intercept + dot(row, weights));
+    const active = weights.filter(v => Math.abs(v) > 1e-8).length;
+    return { weights, predicted, active, ...scores(setup.observed, predicted) };
+  }
+
+  function regularization({ seed, noise, size, corr, lambda, mix }) {
+    const setup = regularizationSetup({ seed, noise, size, corr });
+    const fit = method => regularizationScore(setup, regularizationWeights(setup, method, lambda, mix));
+    const observed = setup.observed;
+    // Sorting is only for the display. Each prediction keeps its original test index.
+    const order = observed.map((_, i) => i).sort((a, b) => observed[a] - observed[b]);
+    return { observed, order, nTrain: setup.n, fits: { ols: fit('ols'), ridge: fit('ridge'), lasso: fit('lasso'), elastic: fit('elastic') } };
+  }
+
+  // Coefficients and test error along a grid of penalties. The grid is log-spaced because
+  // most of the shrinkage happens at small λ.
+  const pathCache = { key: '', value: null };
+  function regularizationPath({ seed, noise, size, corr, mix, method }, points = 60) {
+    const key = [seed, noise, size, corr, mix, method, points].join('|');
+    if (pathCache.key === key) return pathCache.value;
+    const setup = regularizationSetup({ seed, noise, size, corr });
+    const { lambdaMin, lambdaMax } = regularizationLimits;
+    const lambdas = Array.from({ length: points }, (_, i) => lambdaMin * (lambdaMax / lambdaMin) ** (i / (points - 1)));
+    const weights = lambdas.map(l => regularizationWeights(setup, method, l, mix));
+    const rrse = weights.map(w => regularizationScore(setup, w).rrse);
+    const best = rrse.reduce((k, v, i) => v < rrse[k] ? i : k, 0);
+    const value = { lambdas, weights, rrse, best, olsRrse: regularizationScore(setup, setup.ols).rrse };
+    pathCache.key = key; pathCache.value = value;
+    return value;
+  }
+
+  globalThis.MartinsModels = { identify, classification, regression, regularization, regularizationPath, regularizationLimits, featureNames, factors,
+    randomSource, termNames };
 })();

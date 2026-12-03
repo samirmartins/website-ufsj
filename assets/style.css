@@ -245,12 +245,24 @@ address { font-style: normal; color: var(--text); }
 .plot-model .control { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; margin: 0; }
 .plot-model .control>span { color: var(--muted); font-weight: 400; margin: 0; }
 .plot-model select { width: auto; max-width: 100%; }
-.sensor-report { grid-template-columns: minmax(0,.92fr) minmax(0,1.08fr); gap: 20px; }
-.sensor-report .table-panel p { margin-block: 12px; }
-.sensor-report .selected-fit { background: #37342e; color: var(--prediction); }
-.sensor-report th, .sensor-report td { padding: 7px 6px; }
-.coef-scroll { max-width: 100%; overflow-x: auto; }
-.coef-scroll:focus-visible { outline: 2px solid var(--prediction); outline-offset: 2px; }
+.plot-model { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.reg-report { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 20px; }
+.reg-report .table-panel p { margin-block: 12px; }
+.reg-report .selected-fit { background: #37342e; color: var(--prediction); }
+.reg-report th, .reg-report td { padding: 7px 6px; }
+.reg-report strong { color: var(--ink); font-weight: 600; }
+.g0 { --c: #338ced; } .g1 { --c: #e76624; } .g2 { --c: #00a888; } .g3 { --c: #9a8f82; }
+.main-plot.tall { height: clamp(330px,37vw,450px); }
+.legend .swatch { width: 21px; height: 0; border-top: 3px solid var(--c); }
+.legend .marker { width: 0; height: 13px; border-left: 2px solid var(--prediction); }
+.controls input[type=range]:disabled { opacity: .4; cursor: not-allowed; }
+.coef-table .dot { display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 2px; background: var(--c); }
+.coef-table .bar-cell { width: 44%; padding-inline: 10px; }
+.bar-track { position: relative; height: 16px; min-width: 96px; }
+.bar-track::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; border-left: 1px solid var(--control-border); }
+.bar-track .bar { position: absolute; top: 2px; bottom: 2px; border-radius: 2px; background: var(--c); }
+.bar-track .ols-tick { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--prediction); box-shadow: 0 0 0 1px var(--surface); }
+.coef-table .ols-value { color: var(--muted); }
 table { border-collapse: collapse; width: 100%; font-size: .89rem; }
 th,td { padding: 7px 4px; border-top: 1px solid var(--line); text-align: right; }
 thead th,tbody th { font-weight: 400; } thead th { color: var(--muted); }
@@ -337,6 +349,7 @@ td,code { font-family: var(--mono); }
   .controls .sample { align-self: end; margin: 0; }
   .control-note { grid-column: 1 / -1; margin-top: 0; }
   .main-plot { height: 255px; }
+  .main-plot.tall { height: 360px; }
   .lab-explanation { margin-top: 24px; }
   .footer-inner { align-items: flex-start; flex-direction: column; }
 }

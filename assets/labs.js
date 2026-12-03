@@ -8,10 +8,24 @@
     example: 'curve',
     classify: { shape: 'moons', k: 5, noise: 0.22, seed: 86, train: true, probe: null },
     regress: { shape: 'sine', degree: 3, noise: 0.15, seed: 275, train: true, probe: null },
-    sensors: { lambda: 0.30, mix: 0.5, noise: 1.8, seed: 407, method: 'elastic', probe: null }
+    regularize: { lambda: 0.30, mix: 0.5, noise: 2, size: 24, corr: 0.90, seed: 107, method: 'elastic', probe: null },
+    regView: 'path'
   };
-  const sensorExample = isId => !isId && mlState.task === 'regress' && mlState.example === 'sensors';
-  const sensorMethods = () => [
+  const regularizeExample = isId => !isId && mlState.task === 'regress' && mlState.example === 'regularize';
+  const groupOf = [];
+  models.factors.forEach((factor, g) => factor.features.forEach(j => { groupOf[j] = g; }));
+  const scenarios = [
+    ['standard', { size: 24, corr: 0.90, noise: 2.0, lambda: 0.30, seed: 107 }],
+    ['few', { size: 14, corr: 0.90, noise: 2.0, lambda: 0.40, seed: 128 }],
+    ['twins', { size: 40, corr: 0.99, noise: 1.5, lambda: 0.30, seed: 100 }],
+    ['noisy', { size: 30, corr: 0.90, noise: 3.5, lambda: 0.50, seed: 184 }]
+  ];
+  const scenarioOf = s => (scenarios.find(([, p]) => ['size', 'corr', 'noise', 'lambda'].every(k => Math.abs(s[k] - p[k]) < 1e-9)) || ['custom'])[0];
+  const scenarioNames = () => ({
+    standard: t('Standard', 'Padrão'), few: t('Few samples', 'Poucas amostras'), twins: t('Twin variables', 'Variáveis gêmeas'),
+    noisy: t('High noise', 'Muito ruído'), custom: t('Custom', 'Personalizado')
+  });
+  const regMethods = () => [
     ['ols', t('Least squares (OLS)', 'Mínimos quadrados (MQO)')],
     ['ridge', 'Ridge'], ['lasso', 'LASSO'], ['elastic', 'Elastic Net']
   ];
@@ -63,11 +77,16 @@
         (state.mode === 'structure' ? select('dictionary',t('Candidate terms','Termos candidatos'),state.dictionary,[
           ['linear',t('Linear terms only','Apenas termos lineares')],['polynomial',t('Linear and nonlinear','Lineares e não lineares')]]) : '') +
         slider('noise',t('Process noise σ','Ruído de processo σ'),state.noise,0,0.30,0.01,2);
-    } else if (sensorExample(isId)) {
-      const s = mlState.sensors;
-      fields = slider('lambda', t('Penalty strength λ', 'Penalização λ'), s.lambda, 0, 6, 0.05, 2) +
+    } else if (regularizeExample(isId)) {
+      const s = mlState.regularize, active = scenarioOf(s), names = scenarioNames();
+      const choices = scenarios.map(([id]) => id).concat(active === 'custom' ? ['custom'] : []);
+      fields = '<label class="control" for="ctl-scenario"><span>' + t('Scenario', 'Cenário') + '</span><select id="ctl-scenario" data-preset-select>' +
+        choices.map(id => '<option value="' + id + '"' + (id === active ? ' selected' : '') + '>' + names[id] + '</option>').join('') + '</select></label>' +
+        slider('lambda', t('Penalty strength λ', 'Penalização λ'), s.lambda, 0, 4, 0.01, 2) +
         slider('mix', t('Elastic Net · L1 fraction ρ', 'Elastic Net · fração L1 ρ'), s.mix, 0, 1, 0.05, 2) +
-        slider('noise', t('Temperature noise σ (°C)', 'Ruído na temperatura σ (°C)'), s.noise, 0, 4, 0.1, 2);
+        slider('noise', t('Output noise σ', 'Ruído na saída σ'), s.noise, 0, 4, 0.1, 2) +
+        slider('size', t('Training samples n', 'Amostras de treino n'), s.size, 12, 60, 2, 0) +
+        slider('corr', t('Correlation inside pairs', 'Correlação dentro dos pares'), s.corr, 0.3, 0.99, 0.01, 2);
     } else {
       const cls = task === 'classify';
       fields = select('shape',t('Dataset','Conjunto de dados'),state.shape,cls ? [
@@ -85,7 +104,8 @@
   function layout(isId) {
     let toolbar, chartLegend, plotAttr;
     const cls = mlState.task === 'classify';
-    const sensors = sensorExample(isId);
+    const reg = regularizeExample(isId), regPath = reg && mlState.regView === 'path';
+    if (reg && regPath && mlState.regularize.method === 'ols') mlState.regularize.method = 'elastic';
     const interactive = 'tabindex="0" role="group" aria-label="' +
       t('Inspect predictions using the keyboard arrows or by selecting a point.', 'Consulte previsões com as setas do teclado ou selecionando um ponto.') +
       '" aria-describedby="probe-hint"';
@@ -97,11 +117,19 @@
         t('Show input u[k]','Exibir entrada u[k]') + '</label></div>';
       plotAttr = 'role="img" aria-label="' + t('Measured and modeled outputs on held-out samples. Numerical scores follow the chart.',
         'Saídas medida e estimada nas amostras de teste. As métricas aparecem após o gráfico.') + '"';
-    } else if (sensors) {
-      toolbar = '<div class="plot-model">' +
-        select('method', t('Model on chart', 'Modelo no gráfico'), mlState.sensors.method, sensorMethods()) + '</div>';
-      chartLegend = legend([['circle', t('Measured temperature', 'Temperatura medida')], ['diamond', t('Predicted temperature', 'Temperatura prevista')]]);
-      plotAttr = interactive;
+    } else if (reg) {
+      const methods = regMethods().filter(([key]) => !regPath || key !== 'ols');
+      toolbar = '<div class="plot-model">' + segments('regView', t('Chart view', 'Visualização'), mlState.regView, [
+        ['path', t('Regularization path', 'Caminho de regularização')], ['predict', t('Test predictions', 'Previsões no teste')]]) +
+        select('method', t('Model', 'Modelo'), mlState.regularize.method, methods) + '</div>';
+      const groups = [t('Factor A · x₁, x₂', 'Fator A · x₁, x₂'), t('Factor B · x₃, x₄', 'Fator B · x₃, x₄'),
+        t('Factor C · x₅', 'Fator C · x₅'), t('No effect · x₆–x₈', 'Sem efeito · x₆–x₈')];
+      chartLegend = regPath ? legend(groups.map((label, g) => ['swatch g' + g, label]).concat([['marker', t('Current λ', 'λ atual')]])) :
+        legend([['circle', t('Observed y', 'y observado')], ['diamond', t('Predicted ŷ', 'ŷ previsto')]]);
+      plotAttr = 'tabindex="0" role="group" aria-label="' + (regPath ?
+        t('Set the penalty λ by selecting a position on the chart or using the arrow keys.', 'Defina a penalização λ selecionando uma posição no gráfico ou usando as setas do teclado.') :
+        t('Inspect predictions using the keyboard arrows or by selecting a point.', 'Consulte previsões com as setas do teclado ou selecionando um ponto.')) +
+        '" aria-describedby="probe-hint"';
     } else {
       toolbar = '<label class="check"><input data-ctl="train" type="checkbox"' + (mlState[mlState.task].train ? ' checked' : '') + '> ' +
         t('Show training data','Mostrar dados de treino') + '</label>';
@@ -110,21 +138,24 @@
       plotAttr = interactive;
     }
     const plotTitle = isId ? t('Validation signal','Sinal de validação') : cls ? t('Decision boundary','Fronteira de decisão') :
-      sensors ? t('Motor temperature on the test set','Temperatura do motor no teste') : t('Regression curve','Curva de regressão');
+      reg ? (regPath ? t('Coefficients and test error along λ', 'Coeficientes e erro de teste ao longo de λ') : t('Predictions on the test set', 'Previsões no conjunto de teste')) :
+      t('Regression curve','Curva de regressão');
     const examples = !isId && !cls ? segments('example', t('Regression example', 'Exemplo de regressão'), mlState.example, [
-      ['curve', t('Polynomial curve', 'Curva polinomial')], ['sensors', t('Sensor regularization', 'Regularização com sensores')]
+      ['curve', t('Polynomial curve', 'Curva polinomial')], ['regularize', t('Regularization', 'Regularização')]
     ]) : '';
     const modeRow = isId ? '' : '<div class="task-tabs">' + segments('task',t('Learning task','Tarefa de aprendizado'),mlState.task,
       [['classify', t('Classification','Classificação')],['regress',t('Regression','Regressão')]]) + examples + '</div>';
-    const hint = sensors ? t('Test samples sorted by measured temperature. Select a pair or use the left and right arrows to read its error.',
-      'Amostras de teste ordenadas pela temperatura medida. Selecione um par ou use as setas esquerda e direita para consultar o erro.') :
+    const hint = reg ? (regPath ? t('Click the chart or use the left and right arrows to set λ. Dashed lines mark the second variable of each pair.',
+      'Clique no gráfico ou use as setas esquerda e direita para definir λ. As linhas tracejadas marcam a segunda variável de cada par.') :
+      t('Test samples sorted by observed y. Select a pair or use the left and right arrows to read its error.',
+      'Amostras de teste ordenadas pelo y observado. Selecione um par ou use as setas esquerda e direita para consultar o erro.')) :
       t('Click the chart or use the arrow keys to query the model.', 'Clique no gráfico ou use as setas do teclado para consultar o modelo.');
     return head(isId) + '<div class="wrap section lab-section">' + modeRow + '<div class="lab-layout">' + controls(isId) +
       '<div class="plot-panel"><div class="plot-heading"><h2>' + plotTitle + '</h2>' + toolbar + '</div>' + chartLegend +
-      '<canvas class="main-plot" id="experiment-plot" ' + plotAttr + '></canvas>' + (!isId ? '<p class="probe-hint" id="probe-hint">' +
+      '<canvas class="main-plot' + (regPath ? ' tall' : '') + '" id="experiment-plot" ' + plotAttr + '></canvas>' + (!isId ? '<p class="probe-hint" id="probe-hint">' +
         hint + ' <output id="probe-value" aria-live="polite"></output></p>' : '') +
       '<div class="metrics" id="metrics" aria-live="polite"></div></div></div><div class="lab-explanation' +
-      (sensors ? ' sensor-report' : '') + '" id="lab-explanation"></div></div>';
+      (reg ? ' reg-report' : '') + '" id="lab-explanation"></div></div>';
   }
 
   function equation(ids, weights) {
@@ -191,77 +222,127 @@
       'Notebooks da disciplina no GitHub'),'button primary') + '</section><section class="table-panel">' + detail + '</section>';
   }
 
-  function sensorReport(result, selected) {
-    const methods = sensorMethods();
+  function regularizeReport(result, path, selected, scenario) {
+    const methods = regMethods();
+    const names = models.featureNames, ols = result.fits.ols, fit = result.fits[selected];
     const headName = (key, name) => key === 'ols' ? t('OLS', 'MQO') : name;
     const highlight = key => key === selected ? ' class="selected-fit"' : '';
     const performance = methods.map(([key, name]) => {
-      const fit = result.fits[key];
+      const f = result.fits[key];
       return '<tr' + highlight(key) + '><th scope="row">' + headName(key, name) + '</th><td>' +
-        fmt(fit.rrse, 3) + '</td><td>' + fmt(fit.r2, 3) + '</td><td>' + fit.active + '</td></tr>';
+        fmt(f.rrse, 3) + '</td><td>' + fmt(f.r2, 3) + '</td><td>' + f.active + ' / ' + names.length + '</td></tr>';
     }).join('');
-    const headers = methods.map(([key, name]) => '<th scope="col"' + highlight(key) + '>' + headName(key, name) + '</th>').join('');
-    const weights = models.sensorNames.map((name, i) => {
-      const cells = methods.map(([key]) => {
-        const w = result.fits[key].weights[i], magnitude = Math.abs(w);
-        let shown = fmt(w, 3);
-        if (magnitude <= 1e-8) shown = '0';
-        else if (magnitude < 0.0005) shown = fmt(w * 1e6, 1) + '×10⁻⁶';
-        return '<td' + highlight(key) + '>' + shown + '</td>';
-      }).join('');
-      return '<tr><th scope="row">' + name + '</th>' + cells + '</tr>';
+    const showOls = selected !== 'ols';
+    const peak = Math.max(1e-9, ...fit.weights.map(Math.abs), ...ols.weights.map(Math.abs));
+    const pct = v => (Math.abs(v) / peak * 50).toFixed(2);
+    const shown = v => Math.abs(v) <= 1e-8 ? '0' : fmt(v, 3);
+    const rows = names.map((name, j) => {
+      const w = fit.weights[j], g = groupOf[j];
+      const bar = '<span class="bar g' + g + '" style="width:' + pct(w) + '%;' + (w < 0 ? 'right' : 'left') + ':50%"></span>';
+      const tick = showOls ? '<span class="ols-tick" style="left:' + (50 + ols.weights[j] / peak * 50).toFixed(2) + '%"></span>' : '';
+      return '<tr><th scope="row"><i class="dot g' + g + '" aria-hidden="true"></i>' + name + '</th><td class="bar-cell"><div class="bar-track">' +
+        bar + tick + '</div></td><td>' + shown(w) + '</td>' + (showOls ? '<td class="ols-value">' + shown(ols.weights[j]) + '</td>' : '') + '</tr>';
     }).join('');
-    const notes = t('I₁ and I₂ measure motor current. The two speed channels n₁ and n₂ also track each other. Tₐ is ambient temperature. N₁–N₃ are independent noise channels.',
-      'I₁ e I₂ medem a corrente do motor. Os dois canais de rotação n₁ e n₂ também são correlacionados. Tₐ é a temperatura ambiente. N₁–N₃ são canais de ruído independente.');
+    const noiseKept = fit.weights.filter((v, j) => groupOf[j] === 3 && Math.abs(v) > 1e-8).length;
+    const modelName = headName(selected, regMethods().find(([key]) => key === selected)[1]);
+    const lessons = {
+      standard: t('Move λ along the path. Ridge shrinks every coefficient together, while LASSO sets the no-effect variables x₆–x₈ to zero first.',
+        'Varie λ ao longo do caminho. O Ridge reduz todos os coeficientes juntos, enquanto o LASSO zera primeiro as variáveis sem efeito x₆–x₈.'),
+      few: t('With so few training samples for eight variables, OLS is unstable and tends to have the largest test error. Penalized models accept a little bias to cut the variance.',
+        'Com tão poucas amostras de treino para oito variáveis, o MQO é instável e tende a ter o maior erro de teste. Os modelos penalizados aceitam um pouco de viés para reduzir a variância.'),
+      twins: t('Inside each pair the variables are almost copies of each other. OLS may split the weight very unevenly between twins, Ridge shares it almost equally, and LASSO tends to keep only one of them.',
+        'Dentro de cada par, as variáveis são quase cópias uma da outra. O MQO pode dividir o peso de forma muito desigual entre os gêmeos, o Ridge o divide quase igualmente, e o LASSO tende a manter apenas um deles.'),
+      noisy: t('When the noise is high, the data say less, so a stronger penalty pays off: the lowest point of the error curve tends to move to the right.',
+        'Com muito ruído, os dados informam menos, então uma penalização maior compensa: o ponto mais baixo da curva de erro tende a se deslocar para a direita.'),
+      custom: t('Change one setting at a time and watch the path and the error curve respond. The scenario menu restores a preset.',
+        'Altere um parâmetro por vez e observe a resposta do caminho e da curva de erro. O menu de cenário restaura uma predefinição.')
+    };
+    const lowest = path ? '<p>' + t('Along the ' + modelName + ' path the lowest test RRSE is ', 'Ao longo do caminho do ' + modelName + ', o menor RRSE de teste é ') +
+      '<strong>' + fmt(path.rrse[path.best], 3) + '</strong>' + t(' at λ = ', ' em λ = ') + '<strong>' + fmt(path.lambdas[path.best]) + '</strong>' +
+      t('. OLS gives ', '. O MQO fornece ') + '<strong>' + fmt(path.olsRrse, 3) + '</strong>.</p>' : '';
     return '<section class="table-panel"><h2>' + t('Compare the models', 'Compare os modelos') + '</h2><p>' +
-      t('All four models use the same 48 training and 72 test observations from a simulated motor bench.',
-        'Os quatro modelos usam as mesmas 48 observações de treino e 72 de teste de uma bancada de motor simulada.') +
+      t('All four models use the same ' + result.nTrain + ' training and ' + result.observed.length + ' test observations. The target y depends on three hidden factors. x₁ and x₂ are noisy copies of factor A, x₃ and x₄ of factor B, x₅ follows factor C, and x₆–x₈ are pure noise.',
+        'Os quatro modelos usam as mesmas ' + result.nTrain + ' observações de treino e ' + result.observed.length + ' de teste. A saída y depende de três fatores ocultos. x₁ e x₂ são cópias ruidosas do fator A, x₃ e x₄ do fator B, x₅ acompanha o fator C, e x₆–x₈ são puro ruído.') +
       '</p><table><thead><tr><th>' + t('Model', 'Modelo') + '</th><th>RRSE</th><th>R²</th><th>' +
-      t('Active sensors', 'Sensores ativos') + '</th></tr></thead><tbody>' + performance + '</tbody></table><p>' +
-      t('At λ = 0, all four fits coincide. Increasing λ shrinks the coefficient vector in Ridge. The L1 penalty in LASSO can set individual coefficients to zero. In Elastic Net, move ρ from 0 (Ridge) to 1 (LASSO).',
-        'Com λ = 0, os quatro ajustes coincidem. Aumentar λ reduz a norma do vetor de coeficientes no Ridge. A penalização L1 do LASSO pode zerar coeficientes individuais. No Elastic Net, varie ρ entre 0 (Ridge) e 1 (LASSO).') +
-      '</p></section><section class="table-panel"><h2>' + t('Sensor coefficients', 'Coeficientes dos sensores') + '</h2><p>' + notes +
-      '</p><div class="coef-scroll" tabindex="0" role="region" aria-label="' + t('Sensor coefficient comparison', 'Comparação dos coeficientes dos sensores') +
-      '"><table><thead><tr><th scope="col">' + t('Channel', 'Canal') + '</th>' + headers + '</tr></thead><tbody>' + weights +
-      '</tbody></table></div><p class="table-note">' +
-      t('Each coefficient is in °C per training standard deviation of that sensor. Centering and scaling use only training data. The intercept is the mean training temperature.',
-        'Cada coeficiente está em °C por desvio padrão do sensor no treino. A centralização e a escala usam apenas as amostras de treino. O intercepto é a temperatura média de treino.') +
+      t('Active', 'Ativas') + '</th></tr></thead><tbody>' + performance + '</tbody></table><p>' + lessons[scenario] + '</p>' + lowest +
+      '<p class="table-note">' + t('Choosing λ on the test set is optimistic. In practice, choose it by cross-validation on the training data.',
+        'Escolher λ no conjunto de teste é otimista. Na prática, escolha λ por validação cruzada nos dados de treino.') +
+      '</p></section><section class="table-panel"><h2>' + t('Coefficients', 'Coeficientes') + '</h2><p>' +
+      t('Bars show the ' + modelName + ' coefficients' + (showOls ? ' and ticks mark OLS' : '') + '. Colors follow the chart legend. No-effect variables kept: ',
+        'As barras mostram os coeficientes do ' + modelName + (showOls ? ' e as marcas indicam o MQO' : '') + '. As cores seguem a legenda do gráfico. Variáveis sem efeito mantidas: ') +
+      '<strong>' + noiseKept + ' / 3</strong>.</p><table class="coef-table"><thead><tr><th scope="col">' + t('Variable', 'Variável') + '</th><th scope="col">' +
+      t('Coefficient', 'Coeficiente') + '</th><th scope="col">' + headName(selected, modelName) + '</th>' + (showOls ? '<th scope="col">' + t('OLS', 'MQO') + '</th>' : '') +
+      '</tr></thead><tbody>' + rows + '</tbody></table><p class="table-note">' +
+      t('Each coefficient is in units of y per training standard deviation of that variable. Centering and scaling use only training data. The intercept is the mean training y.',
+        'Cada coeficiente está em unidades de y por desvio padrão da variável no treino. A centralização e a escala usam apenas as amostras de treino. O intercepto é a média de y no treino.') +
       '</p></section>';
   }
 
-  function mountSensors(root, canvas, rerender) {
-    const state = mlState.sensors;
-    let result, axes;
+  function mountRegularize(root, canvas, rerender) {
+    const state = mlState.regularize;
+    let result, path, axes;
+    const isPath = () => mlState.regView === 'path';
     function draw() {
-      const fit = result.fits[state.method];
-      axes = plots.temperaturePlot(canvas, result, state.method, state.probe, {
-        x: t('Test rank', 'Ordem no teste'), y: '°C', fmt
-      });
+      if (!result) return;
+      const fit = result.fits[state.method], out = document.getElementById('probe-value');
+      if (isPath()) {
+        axes = plots.pathPlot(canvas, path, state.lambda, groupOf, {
+          fmt, x: 'λ', coef: t('Coefficient', 'Coeficiente'), rrse: t('Test RRSE', 'RRSE no teste'),
+          best: t('Lowest error', 'Menor erro'), ols: t('OLS', 'MQO')
+        });
+        out.textContent = 'λ = ' + fmt(state.lambda) + ' · RRSE = ' + fmt(fit.rrse, 3) + ' · ' + t('active ', 'ativas ') + fit.active + ' / ' + models.featureNames.length;
+        return;
+      }
+      axes = plots.predictionPlot(canvas, result, state.method, state.probe, { x: t('Test rank', 'Ordem no teste'), y: 'y', fmt });
       const i = state.probe;
-      document.getElementById('probe-value').textContent = i === null ? '' :
-        t('Test sample ', 'Amostra de teste ') + (i + 1) + ' · y = ' + fmt(result.observed[i]) + ' °C · ŷ = ' +
-        fmt(fit.predicted[i]) + ' °C · y − ŷ = ' + fmt(result.observed[i] - fit.predicted[i]) + ' °C';
+      out.textContent = i === null ? '' : t('Test sample ', 'Amostra de teste ') + (i + 1) + ' · y = ' + fmt(result.observed[i]) +
+        ' · ŷ = ' + fmt(fit.predicted[i]) + ' · y − ŷ = ' + fmt(result.observed[i] - fit.predicted[i]);
     }
     function update() {
-      result = models.sensorRegression(state);
+      result = models.regularization(state);
+      path = state.method === 'ols' ? null : models.regularizationPath(state);
       const fit = result.fits[state.method];
+      const mix = document.getElementById('ctl-mix');
+      if (mix) mix.disabled = state.method !== 'elastic';
       document.getElementById('metrics').innerHTML = metric(t('Test RRSE', 'RRSE no teste'), fmt(fit.rrse, 3)) +
         metric(t('Test R²', 'R² no teste'), fmt(fit.r2, 3)) +
-        metric(t('Active sensors', 'Sensores ativos'), fit.active + ' / ' + models.sensorNames.length);
-      document.getElementById('lab-explanation').innerHTML = sensorReport(result, state.method);
+        metric(t('Active variables', 'Variáveis ativas'), fit.active + ' / ' + models.featureNames.length);
+      document.getElementById('lab-explanation').innerHTML = regularizeReport(result, path, state.method, scenarioOf(state));
       draw();
     }
+    function setLambda(value) {
+      state.lambda = Math.max(models.regularizationLimits.lambdaMin, Math.min(models.regularizationLimits.lambdaMax, Math.round(value * 100) / 100));
+      document.getElementById('ctl-lambda').value = state.lambda;
+      document.getElementById('out-lambda').textContent = fmt(state.lambda);
+      update();
+    }
     bindControls(root, state, rerender, update, draw);
+    root.addEventListener('change', event => {
+      const el = event.target;
+      if (!('presetSelect' in el.dataset) || el.value === 'custom') return;
+      Object.assign(state, scenarios.find(([id]) => id === el.value)[1], { probe: null });
+      rerender();
+      document.getElementById('ctl-scenario').focus({ preventScroll: true });
+    });
     canvas.addEventListener('click', e => {
       if (!axes) return;
       const box = canvas.getBoundingClientRect();
+      if (isPath()) return setLambda(axes.fromX(e.clientX - box.left));
       const [rank] = axes.from(e.clientX - box.left, e.clientY - box.top);
       state.probe = result.order[Math.round(rank) - 1];
       draw();
     });
     canvas.addEventListener('keydown', e => {
-      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' '].includes(e.key)) return;
+      const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+      if (!keys.includes(e.key) && !(!isPath() && ['Enter', ' '].includes(e.key))) return;
       e.preventDefault();
+      if (isPath()) {
+        const { lambdaMin, lambdaMax } = models.regularizationLimits;
+        if (e.key === 'Home') return setLambda(lambdaMin);
+        if (e.key === 'End') return setLambda(lambdaMax);
+        const base = Math.max(state.lambda, lambdaMin / 1.15);
+        return setLambda(e.key === 'ArrowRight' ? Math.max(base * 1.15, base + 0.01) : base / 1.15);
+      }
       const last = result.order.length - 1;
       let rank = result.order.indexOf(state.probe);
       if (e.key === 'Home') rank = 0;
@@ -281,7 +362,7 @@
       if (el.type !== 'range') return;
       const name = el.dataset.ctl;
       state[name] = Number(el.value);
-      document.getElementById('out-' + name).textContent = fmt(state[name], name === 'k' || name === 'degree' ? 0 : 2);
+      document.getElementById('out-' + name).textContent = fmt(state[name], ['k', 'degree', 'size'].includes(name) ? 0 : 2);
       update();
     });
     root.addEventListener('change', event => {
@@ -316,7 +397,7 @@
   function mount(isId, rerender) {
     const root = document.querySelector('.lab-section');
     const canvas = document.getElementById('experiment-plot');
-    if (sensorExample(isId)) return mountSensors(root, canvas, rerender);
+    if (regularizeExample(isId)) return mountRegularize(root, canvas, rerender);
     const cls = mlState.task === 'classify';
     const state = isId ? idState : mlState[mlState.task];
     let result, axes;

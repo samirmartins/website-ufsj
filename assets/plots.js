@@ -207,7 +207,7 @@
     return { ...a, xlim, ylim };
   }
 
-  function temperaturePlot(canvas, result, method, probe, labels) {
+  function predictionPlot(canvas, result, method, probe, labels) {
     const s = surface(canvas);
     if (!s) return null;
     const { observed, order, fits } = result;
@@ -225,5 +225,60 @@
     return a;
   }
 
-  globalThis.MartinsPlots = { field, miniSignal, miniClass, timePlot, learningPlot, temperaturePlot };
+  // Coefficients (top) and test error (bottom) along the penalty path. Both share one log-scaled λ axis.
+  const groupColors = ['#338ced', '#e76624', '#00a888', '#9a8f82'];
+  function pathPlot(canvas, path, lambda, groupOf, labels) {
+    const s = surface(canvas);
+    if (!s) return null;
+    const { ctx, width: w, height: h } = s;
+    const { lambdas, weights, rrse, best, olsRrse } = path;
+    const { lambdaMin, lambdaMax } = model.regularizationLimits;
+    const l = 56, r = w - 18, top = 28, bottom = h - 32, gap = 40;
+    const coefBottom = top + (bottom - top - gap) * 0.6, rrseTop = coefBottom + gap;
+    const lo = Math.log(lambdaMin), hi = Math.log(lambdaMax);
+    const x = v => l + (Math.log(Math.max(v, lambdaMin)) - lo) / (hi - lo) * (r - l);
+    const fromX = px => Math.exp(lo + (Math.max(l, Math.min(r, px)) - l) / (r - l) * (hi - lo));
+    const coefLim = padded(weights.flat().concat(0), 0.08);
+    const lowest = Math.min(...rrse), highest = Math.max(...rrse, olsRrse);
+    const errLim = [lowest - 0.35 * (highest - lowest || 0.1), highest + 0.1 * (highest - lowest || 0.1)];
+    const ticks = w < 430 ? [0.01, 0.1, 1, 4] : [0.01, 0.03, 0.1, 0.3, 1, 4];
+    const panel = (t, b, lim, title) => {
+      const y = v => b - (v - lim[0]) / (lim[1] - lim[0]) * (b - t);
+      const raw = (lim[1] - lim[0]) / 3, power = 10 ** Math.floor(Math.log10(raw));
+      const step = [1, 2, 2.5, 5, 10].map(m => m * power).find(v => v >= raw * 0.9);
+      const digits = Math.max(0, Math.ceil(-Math.log10(step) - 1e-9));
+      ctx.font = '12px "Plex Mono", monospace'; ctx.fillStyle = muted;
+      ticks.forEach(v => line(ctx, [[x(v), t], [x(v), b]], grid, 0.8));
+      for (let v = Math.ceil(lim[0] / step - 1e-9) * step; v <= lim[1] + 1e-9; v += step) {
+        const py = y(v);
+        line(ctx, [[l, py], [r, py]], grid, 0.8);
+        ctx.textAlign = 'right'; ctx.fillText(labels.fmt(v, digits), l - 7, py + 4);
+      }
+      ctx.textAlign = 'left'; ctx.fillText(title, l, t - 10);
+      return y;
+    };
+    const yc = panel(top, coefBottom, coefLim, labels.coef);
+    const ye = panel(rrseTop, bottom, errLim, labels.rrse);
+    ctx.fillStyle = muted; ctx.textAlign = 'center';
+    ticks.forEach(v => ctx.fillText(v < 0.1 ? labels.fmt(v, 2) : v < 1 ? labels.fmt(v, 1) : labels.fmt(v, 0), x(v), bottom + 17));
+    ctx.textAlign = 'right'; ctx.fillText(labels.x, r, h - 2);
+    line(ctx, [[l, yc(0)], [r, yc(0)]], '#796b59', 1.2);
+    const second = new Set();
+    weights[0].forEach((_, j) => { if (groupOf.slice(0, j).includes(groupOf[j])) second.add(j); });
+    weights[0].forEach((_, j) => line(ctx, lambdas.map((v, i) => [x(v), yc(weights[i][j])]), groupColors[groupOf[j]], 1.9,
+      second.has(j) ? [6, 4] : []));
+    line(ctx, [[l, ye(olsRrse)], [r, ye(olsRrse)]], muted, 1.1, [5, 4]);
+    ctx.fillStyle = muted; ctx.textAlign = 'right'; ctx.fillText(labels.ols, r, ye(olsRrse) - 6);
+    line(ctx, lambdas.map((v, i) => [x(v), ye(rrse[i])]), observedColor, 2.2);
+    const bx = x(lambdas[best]), by = ye(rrse[best]);
+    ctx.beginPath(); ctx.arc(bx, by, 5, 0, TAU); ctx.fillStyle = observedColor; ctx.fill();
+    ctx.strokeStyle = '#1a1816'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = muted; ctx.textAlign = bx < l + 50 ? 'left' : bx > r - 50 ? 'right' : 'center';
+    ctx.fillText(labels.best, bx, by + 20);
+    const cx = x(lambda);
+    line(ctx, [[cx, top], [cx, bottom]], modelColor, 1.6);
+    return { fromX, l, r };
+  }
+
+  globalThis.MartinsPlots = { field, miniSignal, miniClass, timePlot, learningPlot, predictionPlot, pathPlot };
 })();
