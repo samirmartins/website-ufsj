@@ -11,8 +11,8 @@
           'Estime coeficientes ou descubra quais entradas e saídas passadas devem compor um modelo.'),
         t('Measured output','Saída medida'), t('Model','Modelo')],
       ['machine-learning', 'mini-class', 'network', 'Machine learning',
-        t('Explore decision boundaries, fit curves and compare Ridge, LASSO and Elastic Net on sensor data.',
-          'Explore fronteiras de decisão, ajuste curvas e compare Ridge, LASSO e Elastic Net com dados de sensores.'),
+        t('Explore decision boundaries, fit curves and compare Ridge, LASSO and Elastic Net on correlated variables.',
+          'Explore fronteiras de decisão, ajuste curvas e compare Ridge, LASSO e Elastic Net com variáveis correlacionadas.'),
         t('Class A','Classe A'), t('Class B','Classe B')]
     ];
     return '<div class="lab-cards">' + labs.map(([route, canvas, symbol, title, desc, a, b]) =>
