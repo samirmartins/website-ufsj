@@ -6,7 +6,7 @@ Abra `index.html` no navegador para revisar o site. As páginas, os gráficos, a
 
 - Em **Playgrounds → Identificação de sistemas**, escolha **Selecionar a estrutura**, mantenha o sistema não linear e zere o ruído. Com candidatos lineares e não lineares, compare os três coeficientes recuperados com os valores do sistema gerador. Depois restrinja os candidatos aos termos lineares e observe o erro de simulação.
 - Em **Machine learning**, altere o número de vizinhos na classificação. Na regressão, selecione a curva quadrática, zere o ruído e compare os graus 1 e 2. Clique no gráfico para consultar uma previsão. As métricas usam amostras de teste.
-- Em **Regressão → Regularização com sensores**, compare mínimos quadrados, Ridge, LASSO e Elastic Net na estimação da temperatura de um motor simulado. Com λ igual a zero, os quatro ajustes coincidem. Aumente λ para comparar os coeficientes e o RMSE de teste. O controle ρ ajusta a fração L1 do Elastic Net.
+- Em **Regressão → Regularização com sensores**, compare mínimos quadrados, Ridge, LASSO e Elastic Net na estimação da temperatura de um motor simulado. Com λ igual a zero, os quatro ajustes coincidem. Aumente λ para comparar os coeficientes e o RRSE de teste. O controle ρ ajusta a fração L1 do Elastic Net.
 
 Para revisar via HTTP, execute na pasta do projeto e abra [localhost na porta 8000](http://localhost:8000/).
 

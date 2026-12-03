@@ -46,7 +46,7 @@
     const mean = observed.reduce((a, b) => a + b, 0) / observed.length;
     const sse = observed.reduce((s, v, i) => s + (v - predicted[i]) ** 2, 0);
     const total = observed.reduce((s, v) => s + (v - mean) ** 2, 0);
-    return { rmse: Math.sqrt(sse / observed.length), r2: total > 0 ? 1 - sse / total : null };
+    return { rrse: total > 0 ? Math.sqrt(sse / total) : null, r2: total > 0 ? 1 - sse / total : null };
   }
 
   const termNames = ['y[k−1]', 'y[k−2]', 'u[k−1]', 'u[k−2]', 'y[k−1]·u[k−1]', 'u[k−1]²', 'u[k−1]·u[k−2]', '1'];

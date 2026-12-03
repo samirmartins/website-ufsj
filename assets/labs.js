@@ -198,7 +198,7 @@
     const performance = methods.map(([key, name]) => {
       const fit = result.fits[key];
       return '<tr' + highlight(key) + '><th scope="row">' + headName(key, name) + '</th><td>' +
-        fmt(fit.rmse, 3) + '</td><td>' + fmt(fit.r2, 3) + '</td><td>' + fit.active + '</td></tr>';
+        fmt(fit.rrse, 3) + '</td><td>' + fmt(fit.r2, 3) + '</td><td>' + fit.active + '</td></tr>';
     }).join('');
     const headers = methods.map(([key, name]) => '<th scope="col"' + highlight(key) + '>' + headName(key, name) + '</th>').join('');
     const weights = models.sensorNames.map((name, i) => {
@@ -216,7 +216,7 @@
     return '<section class="table-panel"><h2>' + t('Compare the models', 'Compare os modelos') + '</h2><p>' +
       t('All four models use the same 48 training and 72 test observations from a simulated motor bench.',
         'Os quatro modelos usam as mesmas 48 observações de treino e 72 de teste de uma bancada de motor simulada.') +
-      '</p><table><thead><tr><th>' + t('Model', 'Modelo') + '</th><th>RMSE (°C)</th><th>R²</th><th>' +
+      '</p><table><thead><tr><th>' + t('Model', 'Modelo') + '</th><th>RRSE</th><th>R²</th><th>' +
       t('Active sensors', 'Sensores ativos') + '</th></tr></thead><tbody>' + performance + '</tbody></table><p>' +
       t('At λ = 0, all four fits coincide. Increasing λ shrinks the coefficient vector in Ridge. The L1 penalty in LASSO can set individual coefficients to zero. In Elastic Net, move ρ from 0 (Ridge) to 1 (LASSO).',
         'Com λ = 0, os quatro ajustes coincidem. Aumentar λ reduz a norma do vetor de coeficientes no Ridge. A penalização L1 do LASSO pode zerar coeficientes individuais. No Elastic Net, varie ρ entre 0 (Ridge) e 1 (LASSO).') +
@@ -245,7 +245,7 @@
     function update() {
       result = models.sensorRegression(state);
       const fit = result.fits[state.method];
-      document.getElementById('metrics').innerHTML = metric(t('Test RMSE', 'RMSE no teste'), fmt(fit.rmse, 3) + ' °C') +
+      document.getElementById('metrics').innerHTML = metric(t('Test RRSE', 'RRSE no teste'), fmt(fit.rrse, 3)) +
         metric(t('Test R²', 'R² no teste'), fmt(fit.r2, 3)) +
         metric(t('Active sensors', 'Sensores ativos'), fit.active + ' / ' + models.sensorNames.length);
       document.getElementById('lab-explanation').innerHTML = sensorReport(result, state.method);
@@ -338,11 +338,11 @@
     function update() {
       result = isId ? models.identify(state) : cls ? models.classification(state) : models.regression(state);
       const summary = isId ?
-        metric(t('Test RMSE','RMSE no teste'),fmt(result.rmse,3)) + metric(t('Test R²','R² no teste'),fmt(result.r2,3)) + metric(t('Model terms',
+        metric(t('Test RRSE','RRSE no teste'),fmt(result.rrse,3)) + metric(t('Test R²','R² no teste'),fmt(result.r2,3)) + metric(t('Model terms',
           'Termos do modelo'),result.ids.length) :
         cls ? metric(t('Test accuracy','Acurácia no teste'),fmt(100 * result.accuracy,1) + '%') + metric(t('Correct predictions',
           'Acertos no teste'),result.correct + ' / ' + result.test.length) + metric(t('Training samples','Amostras de treino'),result.train.length) :
-        metric(t('Test RMSE','RMSE no teste'),fmt(result.rmse,3)) + metric(t('Test R²','R² no teste'),fmt(result.r2,3)) +
+        metric(t('Test RRSE','RRSE no teste'),fmt(result.rrse,3)) + metric(t('Test R²','R² no teste'),fmt(result.r2,3)) +
           metric(t('Train / test','Treino / teste'),result.train.length + ' / ' + result.test.length);
       document.getElementById('metrics').innerHTML = summary;
       document.getElementById('lab-explanation').innerHTML = isId ? interpretationId(result) : interpretationMl(result, cls);
