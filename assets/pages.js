@@ -92,7 +92,7 @@
       ['2013','Improved Structure Detection For Polynomial NARX Models Using a Multiobjective Error Reduction Ratio',
         'Samir A. M. Martins, Erivelton G. Nepomuceno & Márcio F. S. Barroso','Journal of Control, Automation and Electrical Systems',urls.merrPaper]
     ];
-    return pageHead(t('Research','Pesquisa'),t('Research','Pesquisa'),
+    return pageHead(t('Applied Research','Pesquisa Aplicada'),t('Applied Research','Pesquisa Aplicada'),
       t('I use machine learning, system identification and AI to turn data into predictions that support decisions in industry, healthcare, agribusiness or financial markets.',
       'Uso machine learning, identificação de sistemas e IA para transformar dados em previsões que apoiem decisões na indústria, na saúde, no agronegócio ou no mercado financeiro.')) +
       '<div class="wrap section"><div class="topic-grid">' + areas.map(([ico, title, desc, url,

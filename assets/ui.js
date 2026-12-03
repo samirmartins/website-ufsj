@@ -61,7 +61,7 @@
       link(urls.mail, icon('mail', 17) + 'martins@ufsj.edu.br') + '</div>';
   }
   function navItems() {
-    return [['home', t('Home','Início')], ['research', t('Research','Pesquisa')], ['teaching', t('Teaching','Ensino')],
+    return [['home', t('Home','Início')], ['research', t('Applied Research','Pesquisa Aplicada')], ['teaching', t('Teaching','Ensino')],
       ['software','Software'], ['playgrounds','Playgrounds'], ['about',t('About','Trajetória')], ['contact',t('Contact','Contato')]];
   }
   function pageHead(section, heading, intro) {
