@@ -149,6 +149,7 @@ p { color: var(--text); }
 .topic .quiet-link { margin-top: auto; }
 .quiet-link,.text-links a { color: var(--accent); font-size: .90rem; font-weight: 600; text-decoration-color: #9b8058; }
 .quiet-link:hover,.text-links a:hover { color: var(--accent-light); }
+.method .button { margin-top: 8px; text-align: left; }
 .text-links { gap: 12px 19px; margin-top: 16px; }
 .paper,.resource-list article { display: grid; align-items: start; grid-template-columns: 62px 1fr auto; gap: 20px; padding: 22px 0; border-top: 1px solid var(--line); }
 .paper:last-child,.resource-list article:last-child { border-bottom: 1px solid var(--line); }

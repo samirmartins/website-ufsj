@@ -157,7 +157,7 @@
       result.weights) + '</p><p>' + desc + '</p><p>' + prediction + '</p><p>' +
       t('Try setting the noise to zero and comparing the coefficients with the generating system.',
         'Experimente zerar o ruído e comparar os coeficientes estimados com os do sistema gerador.') + '</p>' + link(urls.sysidentDocs,
-        t('Explore nonlinear identification with SysIdentPy','Explore identificação não linear com o SysIdentPy'),'quiet-link') +
+        icon('network', 18) + t('Explore nonlinear identification with SysIdentPy','Explore identificação não linear com o SysIdentPy'),'button primary') +
       '</section><section class="table-panel"><h2>' + t('Model terms','Termos do modelo') + '</h2><table><thead><tr><th>' + t('Term','Termo') +
         '</th><th>' + t('Estimate','Estimativa') + '</th><th>' + t('True value','Valor real') + '</th></tr></thead><tbody>' + rows +
         '</tbody></table>' + (!isKnown ? '<p class="table-note">' + t('Training BIC','BIC no treino') + ' = ' + fmt(result.bic,1) + '. ' +
